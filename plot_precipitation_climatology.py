@@ -12,6 +12,8 @@ def convert_pr_units(da):
     """Convert kg m-2 s-1 to mm day-1."""
     da.data = da.data * 86400
     da.attrs["units"] = "mm/day"
+    assert da.data.min() >= 0.0, "There is at least one negative precipitation value"
+    assert da.data.max() < 2000, "There is a precipitation value/s > 2000 mm/day"
     return da
 
 
