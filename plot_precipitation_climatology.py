@@ -7,6 +7,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 import cmocean
 import logging
+import cmdline_provenance as cmdprov
 
 
 def convert_pr_units(da):
@@ -108,11 +109,16 @@ def main(inargs):
     if outdir:
         os.makedirs(outdir, exist_ok=True)
 
-    fig.savefig(
+    image_format = inargs.output_file.split(".")[-1]
+    if image_format != "png":
+        raise ValueError("Output file must have the PNG image file extension .png")
+    new_log = cmdprov.new_log(infile_logs={inargs.pr_file: ds.attrs["history"]})
+    plt.savefig(
         inargs.output_file,
+        metadata={"History": new_log},
         dpi=200,
         bbox_inches="tight",
-        facecolor="white"
+        facecolor="white",
     )
     plt.show()
 
