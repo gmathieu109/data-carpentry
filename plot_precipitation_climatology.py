@@ -6,6 +6,7 @@ import cartopy.crs as ccrs
 import matplotlib.pyplot as plt
 import numpy as np
 import cmocean
+import logging
 
 
 def convert_pr_units(da):
@@ -42,6 +43,7 @@ def apply_mask(da, sftlf_file, realm):
 
 def create_plot(clim, model, season, gridlines=False, levels=None):
     """Plot the precipitation climatology."""
+
     if not levels:
         levels = np.arange(0, 13.5, 1.5)
 
@@ -68,9 +70,26 @@ def create_plot(clim, model, season, gridlines=False, levels=None):
 
 
 def main(inargs):
+    "Run the main program logic."
+    
+    log_lev = logging.INFO if inargs.verbose else logging.WARNING # Set logging level
+    logging.basicConfig(level=log_lev, filename=inargs.logfile) # Configure logging
+
     ds = xr.open_dataset(inargs.pr_file)
     clim = ds["pr"].groupby("time.season").mean("time", keep_attrs=True)
-    clim = convert_pr_units(clim)
+    
+    try:
+        input_units = clim.attrs["units"]
+    except KeyError:
+        raise KeyError(f"Precipitation variable in {inargs.pr_file} must have a units attribute")
+
+    if input_units == "kg m-2 s-1":
+        clim = convert_pr_units(clim)
+        logging.info("Units converted from kg m-2 s-1 to mm/day")
+    elif input_units == "mm/day":
+        pass
+    else:
+        raise ValueError("""Input units are not 'kg m-2 s-1' or 'mm/day'""")
 
     if inargs.mask:
         sftlf_file, realm = inargs.mask
@@ -127,6 +146,19 @@ if __name__ == "__main__":
         metavar=("SFTLF_FILE", "REALM"),
         default=None,
         help="Provide sftlf file and realm to mask ('land' or 'ocean')"
+    )
+    parser.add_argument(
+    "-v",
+    "--verbose",
+    action="store_true",
+    default=False,
+    help="Change the minimum logging reporting level from WARNING (default) to INFO",
+    )
+    parser.add_argument(
+    "--logfile",
+    type=str,
+    default=None,
+    help="Name of log file (by default logging information is printed to the screen)",
     )
 
     args = parser.parse_args()
